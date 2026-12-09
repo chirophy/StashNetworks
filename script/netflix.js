@@ -1,21 +1,18 @@
-async function request(method, params) {
-  return new Promise((resolve, reject) => {
-    const httpMethod = $httpClient[method.toLowerCase()];
-    httpMethod(params, (error, response, data) => {
+function request(url) {
+  return new Promise((resolve) => {
+    $httpClient.get(url, (error, response, data) => {
       resolve({ error, response, data });
     });
   });
 }
 
 async function main() {
-  // 访问一个仅在特定地区（如美国、香港）提供的剧集 ID
-  // 如果能访问到 200，说明是完整版；如果重定向或 404，通常是自制剧或未解锁
   const { error, response, data } = await request(
-    "GET",
     "https://www.netflix.com/title/81215153"
   );
 
-  if (error) {
+  const status = response && response.status;
+  if (error || !Number.isInteger(status) || status < 100 || status > 599) {
     $done({
       content: "Network Error",
       backgroundColor: "",
@@ -23,8 +20,12 @@ async function main() {
     return;
   }
 
-  if (response.status === 200) {
-    // 检查页面内容是否包含该剧集 ID，确认不是被重定向到了主页
+  if (status === 200) {
+    if (typeof data !== "string" || !data.trim()) {
+      $done({ content: "Network Error", backgroundColor: "" });
+      return;
+    }
+    // 根据返回页面是否包含目标剧集 ID 推测解锁范围。
     if (data.includes("81215153")) {
       $done({
         content: "完全解锁",
@@ -39,7 +40,7 @@ async function main() {
     return;
   }
 
-  if (response.status === 403 || response.status === 404) {
+  if (status === 403 || status === 404) {
     $done({
       content: "不支持的地区",
       backgroundColor: "#666666",
@@ -53,9 +54,6 @@ async function main() {
   });
 }
 
-(async () => {
-  main()
-    .catch((error) => {
-      $done({});
-    });
-})();
+main().catch(() => {
+  $done({ content: "Network Error", backgroundColor: "" });
+});

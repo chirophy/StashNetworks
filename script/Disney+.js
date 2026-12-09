@@ -1,7 +1,6 @@
-async function request(method, params) {
-  return new Promise((resolve, reject) => {
-    const httpMethod = $httpClient[method.toLowerCase()];
-    httpMethod(params, (error, response, data) => {
+function request(url) {
+  return new Promise((resolve) => {
+    $httpClient.get(url, (error, response, data) => {
       resolve({ error, response, data });
     });
   });
@@ -9,21 +8,27 @@ async function request(method, params) {
 
 async function main() {
   const { error, response, data } = await request(
-    "GET",
     "https://www.disneyplus.com"
   );
 
-  if (error) {
+  const status = response && response.status;
+  if (error || !Number.isInteger(status) || status < 200 || status >= 500) {
     $done({ content: "Network Error", backgroundColor: "" });
     return;
   }
 
-  // Disney+ 在不支持的区域通常会重定向到特定页面或返回 403
-  if (response.status === 403 || data.toLowerCase().includes("not available")) {
+  const page = typeof data === "string" ? data.trim().toLowerCase() : "";
+
+  if (status === 403 || page.includes("not available")) {
     $done({
       content: "不支持的地区",
       backgroundColor: "#666666",
     });
+    return;
+  }
+
+  if (status >= 300 || !page) {
+    $done({ content: "Network Error", backgroundColor: "" });
     return;
   }
 
@@ -33,6 +38,6 @@ async function main() {
   });
 }
 
-(async () => {
-  main().catch((error) => { $done({}); });
-})();
+main().catch(() => {
+  $done({ content: "Network Error", backgroundColor: "" });
+});
